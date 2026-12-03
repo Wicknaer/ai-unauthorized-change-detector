@@ -107,6 +107,7 @@ docker compose -f docker/docker-compose.yml logs --tail 5 agent
 | `data-init` | One-shot loader: GPT-2, TinyLlama GGUF, synthetic 100 MB–4 GB files, IMDB, SQuAD → ChromaDB |
 | `ai-app` | ChromaDB server, the legitimate writer |
 | `agent` | `fimagent`; `/data` mounted **read-only**, private `agent-state` volume, `cap_drop: ALL` + `SYS_ADMIN` |
+| `watchdog` | External heartbeat check of the agent (read-only access to its state) |
 | `attacker` | Compromised process with write access to `/data` |
 
 See [docs/installation.md](docs/installation.md) for details and
@@ -123,6 +124,7 @@ fimagent rebaseline    renew the signed baseline (-reason required)
 fimagent report        list or export records (-since 24h -min HIGH -format table|csv|json -out file)
 fimagent verify-log    verify the hash chain of the alert log
 fimagent status        show baseline, maintenance and heartbeat state
+fimagent watchdog      external heartbeat check, run apart from the agent
 ```
 
 Authorized model update (UC-03):
@@ -180,7 +182,12 @@ alarms on legitimate ChromaDB writes**, p95 ≤ 0.53 s for files under 100 MB, 3
 ([results](results/week7/README.md)). Critical alerts can be sent to a Slack/Discord webhook
 (`FIM_WEBHOOK_URL`) and the log rotates at 5 × 100 MB.
 
-Next: the full 30-repetition run, mmap (T-09), event storm (T-13) and a 24-hour false-alarm run (T-14).
+An external **watchdog** container raises a CRITICAL alert when the agent stops sending
+heartbeats, and every write produces an immediate first-stage record before the verified
+detection. Red-team tests against the agent itself (stop it, forge its baseline, edit its log)
+all pass in the lab ([results](results/week8/README.md)).
+
+Next: the full 30-repetition run, mmap (T-09), event storm (T-13) and a long false-alarm run (T-14).
 
 Requirement-by-requirement progress: [docs/requirements_status.md](docs/requirements_status.md).
 

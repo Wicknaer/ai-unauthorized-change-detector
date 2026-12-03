@@ -66,8 +66,9 @@ type AgentConfig struct {
 	Debounce          Duration `yaml:"debounce"`
 	HeartbeatInterval Duration `yaml:"heartbeat_interval"`
 	HashChunkMB       int      `yaml:"hash_chunk_mb"`
-	LogMaxMB          int      `yaml:"log_max_mb"` // rotate the alert log at this size (NFR-11)
-	LogKeep           int      `yaml:"log_keep"`   // files kept, including the active one
+	LogMaxMB          int      `yaml:"log_max_mb"`    // rotate the alert log at this size (NFR-11)
+	LogKeep           int      `yaml:"log_keep"`      // files kept, including the active one
+	EarlyRecords      *bool    `yaml:"early_records"` // log "change observed" before hashing (NFR-01), default true
 }
 
 // WatchEntry describes a monitored directory. An empty Patterns list matches every file.
@@ -248,6 +249,10 @@ func (c *Config) validate() error {
 	}
 	return errors.Join(errs...)
 }
+
+// Early reports whether the agent logs a record as soon as a write is observed, before the
+// debounce and the hash (two-stage alerting, NFR-01).
+func (c *Config) Early() bool { return c.Agent.EarlyRecords == nil || *c.Agent.EarlyRecords }
 
 // Path is the absolute path of the config file.
 func (c *Config) Path() string { return c.path }

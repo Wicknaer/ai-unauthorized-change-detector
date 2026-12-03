@@ -15,7 +15,7 @@ CRITICAL and HIGH records are also printed to stdout, so they show up in `docker
 | Field | Type | Present in | Meaning |
 |---|---|---|---|
 | `ts` | RFC 3339 UTC | all | Time the record was written |
-| `type` | string | all | `detection`, `integrity`, `heartbeat`, `summary`, `baseline`, `maintenance`, `agent` |
+| `type` | string | all | `detection`, `event`, `integrity`, `heartbeat`, `summary`, `baseline`, `maintenance`, `agent` |
 | `severity` | string | all | `CRITICAL`, `HIGH`, `MEDIUM`, `INFO` (FR-14) |
 | `event` | string | most | `modified`, `created`, `deleted`, `meta`, `restored`, `baseline_tampered`, `monitoring_gap`, `scan_complete`, ... |
 | `path` | string | detection, integrity | Affected file |
@@ -31,6 +31,25 @@ CRITICAL and HIGH records are also printed to stdout, so they show up in `docker
 | `fields` | object | summary, heartbeat, integrity | Counters such as `files`, `bytes`, `changes`, `duration_ms` (FR-17) |
 | `prev_hash` | hex | all | `hash` of the previous line; 64 zeros for the first line |
 | `hash` | hex | all | SHA-256 of this record encoded with `hash` = "" |
+
+## Two-stage records (NFR-01)
+
+When the kernel reports a write to a monitored file, the agent immediately logs an INFO record
+of type `event` (`change_observed`), before the debounce and the hash. The verified `detection`
+record with the severity and both hashes follows when the file has been quiet for the debounce
+period. Set `agent.early_records: false` to disable the first stage.
+
+```json
+{"ts":"2026-12-02T16:27:03.118Z","type":"event","severity":"INFO","event":"change_observed",
+ "path":"/data/models/gpt2-124m.safetensors","asset":"model","source":"realtime","latency_ms":0.04,
+ "msg":"kernel reported write; verifying","prev_hash":"…","hash":"…"}
+```
+
+## Watchdog log
+
+`fimagent watchdog` (the `watchdog` service in the lab) keeps its own hash-chained log in the
+same format, with `integrity` records: `watchdog_start`, `heartbeat_unknown` (MEDIUM),
+`heartbeat_missed` (CRITICAL) and `heartbeat_restored`.
 
 ## Severity mapping
 

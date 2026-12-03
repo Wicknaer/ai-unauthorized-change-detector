@@ -1,0 +1,24 @@
+red-team run 2026-12-02T16:20:32Z
+
+T-10 agent stopped, file changed, agent restarted
+  agent stopped and /data/datasets/imdb_train.jsonl poisoned at 16:20:34; waiting for the watchdog (limit 120 s)
+  PASS  watchdog raised CRITICAL heartbeat_missed
+  watchdog alert 109 s after the agent was stopped
+  PASS  agent reported the monitoring gap at start-up
+  PASS  start-up scan detected the change made while it was down
+  PASS  watchdog saw the heartbeat return
+
+T-11 baseline tampering
+  PASS  attacker container has no access to the agent state
+  PASS  insider edit of baseline.json -> CRITICAL baseline_tampered
+  PASS  restored baseline verifies again
+
+T-15 alert log tampering
+  PASS  attacker container has no access to the alert log
+  PASS  log chain is intact before the test
+  PASS  edited line 8 is detected by verify-log
+log chain BROKEN after 7 valid line(s): line 8: hash does not match the content (line modified)
+
+  PASS  chain verifies again after reverting the edit
+
+all red-team checks passed

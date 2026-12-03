@@ -8,6 +8,7 @@
 //	fimagent report       list/export alerts for a time range (UC-06)
 //	fimagent verify-log   check the hash chain of the alert log (SR-06)
 //	fimagent status       show baseline, maintenance and heartbeat information
+//	fimagent watchdog     external heartbeat check, run apart from the agent (SR-05)
 package main
 
 import (
@@ -33,6 +34,7 @@ import (
 	"github.com/Wicknaer/ai-unauthorized-change-detector/agent/internal/notify"
 	"github.com/Wicknaer/ai-unauthorized-change-detector/agent/internal/report"
 	"github.com/Wicknaer/ai-unauthorized-change-detector/agent/internal/state"
+	"github.com/Wicknaer/ai-unauthorized-change-detector/agent/internal/watchdog"
 )
 
 var version = "0.1.0"
@@ -51,6 +53,7 @@ Commands:
   report        list or export records (-since, -min, -format table|csv|json)
   verify-log    verify the hash chain of the alert log
   status        show baseline, maintenance and heartbeat state
+  watchdog      external heartbeat check; run it apart from the agent (-state, -interval)
   version       print the version
 
 Every command accepts -config (default $FIM_CONFIG or ./config.yaml).
@@ -81,6 +84,8 @@ func main() {
 		code, err = cmdVerifyLog(args)
 	case "status":
 		err = cmdStatus(args)
+	case "watchdog":
+		code, err = cmdWatchdog(args)
 	case "version", "-v", "--version":
 		fmt.Println("fimagent", version)
 	case "help", "-h", "--help":
@@ -468,6 +473,41 @@ func cmdStatus(args []string) error {
 		fmt.Println("heartbeat:   never")
 	}
 	return nil
+}
+
+// cmdWatchdog checks the agent's heartbeat from outside the agent (SR-05, T-10). It needs only
+// read access to the agent's state directory, not the config or the monitored data.
+func cmdWatchdog(args []string) (int, error) {
+	fs := flag.NewFlagSet("watchdog", flag.ExitOnError)
+	dir := fs.String("state", "/var/lib/fimagent", "the agent's state directory (read-only is enough)")
+	interval := fs.Duration("interval", config.DefaultHeartbeatInterval, "the agent's heartbeat_interval")
+	every := fs.Duration("every", 15*time.Second, "how often to check")
+	logPath := fs.String("log", "/var/log/fimwatch/watchdog.jsonl", "the watchdog's own hash-chained log")
+	once := fs.Bool("once", false, "check once and exit: 0 alive, 2 silent, 3 no heartbeat yet")
+	fs.Parse(args)
+
+	log, err := logger.New(*logPath, os.Stdout)
+	if err != nil {
+		return 0, err
+	}
+	if url := os.Getenv(notify.EnvURL); url != "" {
+		wh := notify.NewWebhook(url, decision.Critical)
+		log.SetNotifier(wh.Notify)
+		defer wh.Close(10 * time.Second)
+	}
+	w := watchdog.New(state.Dir(*dir), *interval, log)
+	if *once {
+		s, age, err := w.Check(time.Now())
+		if err != nil {
+			return 0, err
+		}
+		fmt.Printf("agent %s (last heartbeat %s ago, limit %s)\n", s, age.Round(time.Second), w.Limit())
+		return map[watchdog.Status]int{watchdog.Alive: 0, watchdog.Silent: 2, watchdog.Unknown: 3}[s], nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	fmt.Printf("watchdog: checking %s every %s, alert after %s without a heartbeat\n", *dir, *every, w.Limit())
+	return 0, w.Run(ctx, *every)
 }
 
 func parseTime(s string) (time.Time, error) {

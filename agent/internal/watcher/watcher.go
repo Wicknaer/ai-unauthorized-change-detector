@@ -25,6 +25,7 @@ type Event struct {
 	First    time.Time // time of the first raw event in the burst; used for latency (NFR-01)
 	Overflow bool      // the kernel queue overflowed; the caller should run a full scan
 	NewDir   bool      // a directory appeared; the caller should check everything under it
+	Early    bool      // first raw event of a burst, sent before the debounce (NFR-01); not yet hashed
 }
 
 type Watcher struct {
@@ -118,17 +119,22 @@ func (w *Watcher) handle(ctx context.Context, ev fsnotify.Event) {
 			return
 		}
 	}
-	w.schedule(ctx, path, opName(ev.Op))
+	op := opName(ev.Op)
+	if w.schedule(ctx, path, op) {
+		// NFR-01: report the change right away; the verified result follows after the debounce.
+		w.send(ctx, Event{Path: path, Op: op, First: time.Now(), Early: true})
+	}
 }
 
 // schedule resets the per-path debounce timer; the event is emitted once the path is quiet.
-func (w *Watcher) schedule(ctx context.Context, path, op string) {
+// It reports whether this raw event started a new burst.
+func (w *Watcher) schedule(ctx context.Context, path, op string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if p, ok := w.pending[path]; ok {
 		p.op = op
 		p.timer.Reset(w.debounce)
-		return
+		return false
 	}
 	p := &pending{first: time.Now(), op: op}
 	p.timer = time.AfterFunc(w.debounce, func() {
@@ -139,6 +145,7 @@ func (w *Watcher) schedule(ctx context.Context, path, op string) {
 		w.send(ctx, ev)
 	})
 	w.pending[path] = p
+	return true
 }
 
 func (w *Watcher) send(ctx context.Context, ev Event) {

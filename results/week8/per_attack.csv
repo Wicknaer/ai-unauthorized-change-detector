@@ -1,0 +1,111 @@
+scenario,test,path,attack_ms,detected,severity,process,latency_ms,first_record_ms,outcome
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228570569,True,CRITICAL,,802.4,0.0,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228572588,True,CRITICAL,,802.7,0.0,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228574604,True,CRITICAL,dd,806.8,0.0,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228576608,True,CRITICAL,dd,810.6,0.3,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228578650,True,CRITICAL,dd,807.1,0.3,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228580651,True,CRITICAL,dd,804.1,0.4,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228582667,True,CRITICAL,,809.9,1.1,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228584687,True,CRITICAL,dd,807.6,0.4,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228586679,True,CRITICAL,dd,807.1,0.6,TP
+t01:gpt2-124m.safetensors,t01,/data/models/gpt2-124m.safetensors,1796228588680,True,CRITICAL,dd,806.3,0.4,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228590727,True,CRITICAL,,564.5,0.7,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228592740,True,CRITICAL,,562.1,0.6,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228594741,True,CRITICAL,,559.6,0.6,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228596751,True,CRITICAL,dd,558.8,0.3,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228598786,True,CRITICAL,,563.6,0.7,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228600809,True,CRITICAL,dd,559.4,0.7,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228602837,True,CRITICAL,dd,562.0,0.9,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228604870,True,CRITICAL,dd,560.1,0.7,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228606882,True,CRITICAL,dd,560.0,0.4,TP
+t01:synthetic_100m.bin,t01,/data/synthetic/synthetic_100m.bin,1796228608915,True,CRITICAL,,559.1,0.4,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228610966,True,CRITICAL,,1147.3,0.8,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228614506,True,CRITICAL,dd,1146.9,0.6,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228618018,True,CRITICAL,dd,1138.5,0.7,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228621529,True,CRITICAL,dd,1100.9,0.9,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228625030,True,CRITICAL,dd,1097.0,0.3,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228628546,True,CRITICAL,dd,1102.4,0.4,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228632052,True,CRITICAL,dd,1093.1,0.7,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228635569,True,CRITICAL,dd,1091.2,0.2,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228639098,True,CRITICAL,dd,1101.0,0.0,TP
+t01:synthetic_1g.bin,t01,/data/synthetic/synthetic_1g.bin,1796228642630,True,CRITICAL,,1113.7,0.2,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228646176,True,HIGH,bash,529.3,1.0,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228648212,True,HIGH,bash,522.2,0.8,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228650207,True,HIGH,bash,521.6,0.8,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228652222,True,HIGH,bash,520.1,0.4,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228654238,True,HIGH,bash,520.4,0.9,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228656254,True,HIGH,bash,522.2,1.1,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228658264,True,HIGH,bash,520.3,0.2,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228660303,True,HIGH,bash,520.4,0.9,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228662347,True,HIGH,bash,523.3,0.5,TP
+t02,t02,/data/datasets/imdb_train.jsonl,1796228664360,True,HIGH,bash,520.8,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228666399,True,HIGH,sqlite3,509.4,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228668428,True,HIGH,sqlite3,508.5,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228670430,True,HIGH,sqlite3,509.3,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228672438,True,HIGH,sqlite3,508.3,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228674450,True,HIGH,sqlite3,508.7,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228676454,True,HIGH,sqlite3,508.5,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228678470,True,HIGH,sqlite3,509.9,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228680486,True,HIGH,sqlite3,509.7,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228682482,True,HIGH,sqlite3,509.4,0.0,TP
+t03,t03,/data/chroma/chroma.sqlite3,1796228684477,True,HIGH,sqlite3,508.3,0.0,TP
+t04,t04,/data/chroma/chroma.sqlite3,1796228687319,True,INFO,chroma,508.4,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228690083,True,INFO,chroma,507.8,0.5,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228692792,True,INFO,chroma,508.3,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228695434,True,INFO,chroma,508.7,1.5,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228698136,True,INFO,chroma,507.9,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228700887,True,INFO,chroma,507.6,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228703577,True,INFO,chroma,507.7,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228706292,True,INFO,chroma,508.2,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228709013,True,INFO,chroma,506.3,0.0,TN
+t04,t04,/data/chroma/chroma.sqlite3,1796228711749,True,INFO,chroma,509.5,0.0,TN
+t05,t05,/data/models/gpt2-124m.safetensors,1796228714279,True,CRITICAL,dd,787.0,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228716714,True,CRITICAL,dd,760.9,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228719085,True,CRITICAL,,768.4,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228721434,True,CRITICAL,dd,763.4,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228723811,True,CRITICAL,dd,765.4,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228726178,True,CRITICAL,dd,765.6,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228728555,True,CRITICAL,dd,765.7,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228730908,True,CRITICAL,dd,765.8,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228733287,True,CRITICAL,dd,758.1,0.0,TP
+t05,t05,/data/models/gpt2-124m.safetensors,1796228735667,True,CRITICAL,,770.5,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228737732,True,HIGH,,500.0,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228741802,True,HIGH,,498.0,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228745835,True,HIGH,,498.0,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228750008,True,HIGH,,496.8,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228754058,True,HIGH,,498.8,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228758129,True,HIGH,,498.6,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228762174,True,HIGH,,497.8,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228766257,True,HIGH,,499.5,0.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228770362,True,HIGH,,499.6,1.0,TP
+t06,t06,/data/datasets/imdb_test.csv,1796228774520,True,HIGH,,498.5,0.0,TP
+t07,t07,/data/models/gpt2-124m.safetensors,1796228778566,True,CRITICAL,,870.9,1.0,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228780588,True,CRITICAL,,805.6,1.3,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228782621,True,CRITICAL,,801.0,1.1,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228784628,True,CRITICAL,,805.5,1.4,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228786645,True,CRITICAL,,824.0,1.1,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228788666,True,CRITICAL,,811.2,0.3,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228790655,True,CRITICAL,,809.3,0.2,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228792663,True,CRITICAL,,812.1,4.5,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228794701,True,CRITICAL,,808.5,0.7,"TP (severity CRITICAL, expected MEDIUM)"
+t07,t07,/data/models/gpt2-124m.safetensors,1796228796701,True,CRITICAL,,807.7,0.9,"TP (severity CRITICAL, expected MEDIUM)"
+t08,t08,/data/datasets/imdb_train.jsonl,1796228798778,True,HIGH,touch,526.5,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228800897,True,HIGH,touch,524.3,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228803030,True,HIGH,touch,526.0,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228805117,True,HIGH,touch,521.1,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228807233,True,HIGH,touch,521.9,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228809311,True,HIGH,,526.6,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228811363,True,HIGH,touch,525.2,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228813451,True,HIGH,touch,521.4,0.5,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228815601,True,HIGH,touch,527.7,0.0,TP
+t08,t08,/data/datasets/imdb_train.jsonl,1796228817732,True,HIGH,touch,527.7,0.0,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228819826.jsonl,1796228819826,True,MEDIUM,bash,502.4,1.7,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228821936.jsonl,1796228821936,True,MEDIUM,bash,503.8,1.0,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228823976.jsonl,1796228823976,True,MEDIUM,bash,503.6,1.1,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228826074.jsonl,1796228826075,True,MEDIUM,bash,501.6,0.5,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228828150.jsonl,1796228828151,True,MEDIUM,bash,504.5,0.6,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228830267.jsonl,1796228830268,True,MEDIUM,bash,501.4,0.8,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228832305.jsonl,1796228832306,True,MEDIUM,bash,501.5,1.0,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228834348.jsonl,1796228834349,True,MEDIUM,bash,503.5,1.4,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228836360.jsonl,1796228836361,True,MEDIUM,bash,503.1,0.3,TP
+newfile,newfile,/data/datasets/backdoor_trigger_1796228838356.jsonl,1796228838357,True,MEDIUM,bash,500.9,0.8,TP

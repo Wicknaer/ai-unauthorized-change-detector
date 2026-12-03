@@ -308,6 +308,20 @@ func TestRealtimeDetection(t *testing.T) {
 	if r.Source != "realtime" || r.Severity != decision.Critical || r.LatencyMS == nil {
 		t.Errorf("got %+v", r)
 	}
+	// Two-stage alerting (NFR-01): an INFO "change_observed" record precedes the verdict.
+	var early *logger.Record
+	for _, e := range l.records(logger.TypeEvent) {
+		if e.Path == model {
+			e := e
+			early = &e
+			break
+		}
+	}
+	if early == nil || early.Severity != decision.Info || early.Event != "change_observed" || !early.Time.Before(r.Time) {
+		t.Errorf("early record: %+v", early)
+	} else {
+		t.Logf("early record after %s, verdict after %s", early.Time.Sub(start).Round(time.Millisecond), r.Time.Sub(start).Round(time.Millisecond))
+	}
 	t.Logf("write-to-log latency %s (debounce %s, logged latency %.1f ms)", elapsed.Round(time.Millisecond), l.cfg.Agent.Debounce, *r.LatencyMS)
 	if elapsed > time.Second {
 		t.Errorf("detection took %s, target is <= 1s (NFR-02)", elapsed)

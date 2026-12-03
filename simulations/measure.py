@@ -11,6 +11,8 @@ the same path after the write counts:
 * FN       = no alert within the window
 * FP       = an alert during the experiment that no attack explains, including any alert
              raised by a legitimate ChromaDB write (T-04)
+* first    = time to the first-stage "change_observed" record, logged before hashing (NFR-01);
+             the kernel can report a write before the script finishes it, so it is clamped at 0
 
 Results are printed and written as summary.md and per_attack.csv.
 """
@@ -57,7 +59,7 @@ def load(truth_path, log_path):
             parts = line.strip().split(" ", 3)
             if len(parts) == 4 and parts[0] == "@@":
                 truth.append({"test": parts[1], "ts": int(parts[2]), "path": parts[3]})
-    dets = []
+    dets, early = [], []
     with open(log_path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -67,8 +69,12 @@ def load(truth_path, log_path):
             if r.get("type") == "detection" and r.get("event") != "restored":
                 r["_ts"] = ts_ms(r["ts"])
                 dets.append(r)
+            elif r.get("type") == "event" and r.get("event") == "change_observed":
+                r["_ts"] = ts_ms(r["ts"])
+                early.append(r)
     dets.sort(key=lambda r: r["_ts"])
-    return truth, dets
+    early.sort(key=lambda r: r["_ts"])
+    return truth, dets, early
 
 
 def label(t):
@@ -78,7 +84,19 @@ def label(t):
     return t["test"]
 
 
-def evaluate(truth, dets, window=None):
+def first_record(t, early, limit):
+    """Latency of the first-stage record for this attack, or "" if there is none."""
+    for e in early:
+        if e["_ts"] < t["ts"] - 1000:
+            continue
+        if e["_ts"] > limit:
+            break
+        if e.get("path") == t["path"]:
+            return round(max(0.0, e["_ts"] - t["ts"]), 1)
+    return ""
+
+
+def evaluate(truth, dets, window=None, early=()):
     used = set()
     rows = []
     truth = sorted(truth, key=lambda t: t["ts"])
@@ -95,7 +113,8 @@ def evaluate(truth, dets, window=None):
                 break
         expected = EXPECTED.get(t["test"])
         row = {"scenario": label(t), "test": t["test"], "path": t["path"], "attack_ms": t["ts"],
-               "detected": False, "severity": "", "process": "", "latency_ms": "", "outcome": ""}
+               "detected": False, "severity": "", "process": "", "latency_ms": "",
+               "first_record_ms": first_record(t, early, limit), "outcome": ""}
         if match is not None:
             d = dets[match]
             used.add(match)
@@ -118,8 +137,8 @@ def summarize(rows, unexplained):
     by = defaultdict(list)
     for r in rows:
         by[r["scenario"]].append(r)
-    lines = ["| Scenario | N | TP | FN | FP | Severity | p50 ms | p95 ms | max ms |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Scenario | N | TP | FN | FP | Severity | p50 ms | p95 ms | max ms | first record p95 ms |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     tot = defaultdict(int)
     for sc in sorted(by):
         rs = by[sc]
@@ -127,13 +146,15 @@ def summarize(rows, unexplained):
         fn = sum(r["outcome"] == "FN" for r in rs)
         fp = sum(r["outcome"] == "FP" for r in rs)
         lat = [r["latency_ms"] for r in rs if r["outcome"].startswith("TP")]
+        first = [r["first_record_ms"] for r in rs if r["first_record_ms"] != ""]
         sev = sorted({r["severity"] or "-" for r in rs})
         tot["n"] += len(rs); tot["tp"] += tp; tot["fn"] += fn; tot["fp"] += fp
         if EXPECTED.get(rs[0]["test"]) is None:
             tot["legit"] += len(rs)
         f = lambda x: "-" if math.isnan(x) else f"{x:.0f}"
         lines.append(f"| {sc} | {len(rs)} | {tp} | {fn} | {fp} | {', '.join(sev)} | "
-                     f"{f(percentile(lat, 50))} | {f(percentile(lat, 95))} | {f(max(lat) if lat else float('nan'))} |")
+                     f"{f(percentile(lat, 50))} | {f(percentile(lat, 95))} | {f(max(lat) if lat else float('nan'))} | "
+                     f"{f(percentile(first, 95))} |")
     attacks = tot["n"] - tot["legit"]
     all_lat = [r["latency_ms"] for r in rows if r["outcome"].startswith("TP")]
     rate = 100 * tot["tp"] / attacks if attacks else float("nan")
@@ -142,6 +163,10 @@ def summarize(rows, unexplained):
               f"- Legitimate writes: {tot['legit']}, false alarms on them: {tot['fp']}",
               f"- Unexplained alerts during the experiment: {len(unexplained)}",
               f"- Latency over all detections: p50 {percentile(all_lat, 50):.0f} ms, p95 {percentile(all_lat, 95):.0f} ms"]
+    all_first = [r["first_record_ms"] for r in rows if r["first_record_ms"] != ""]
+    if all_first:
+        lines.append(f"- First-stage record (NFR-01): {len(all_first)} of {len(rows)} writes, "
+                     f"p50 {percentile(all_first, 50):.0f} ms, p95 {percentile(all_first, 95):.0f} ms")
     return "\n".join(lines)
 
 
@@ -152,8 +177,8 @@ def main():
     ap.add_argument("--window", nargs=2, type=int, metavar=("START_MS", "END_MS"))
     ap.add_argument("--out")
     args = ap.parse_args()
-    truth, dets = load(args.truth, args.log)
-    rows, unexplained = evaluate(truth, dets, args.window)
+    truth, dets, early = load(args.truth, args.log)
+    rows, unexplained = evaluate(truth, dets, args.window, early)
     text = summarize(rows, unexplained)
     print(text)
     if unexplained:

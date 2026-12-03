@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Wicknaer/ai-unauthorized-change-detector/agent/internal/attribution"
@@ -230,7 +231,29 @@ func (a *Agent) checkPath(path string, first time.Time) {
 	a.handle(*ch, first)
 }
 
+// observe writes the first-stage record for a write as soon as the kernel reports it (NFR-01).
+// It is INFO and carries no verdict: whether the content really changed, and how severe it
+// is, is decided after the debounce when the file is hashed.
+func (a *Agent) observe(ev watcher.Event) {
+	if !a.cfg.Early() {
+		return
+	}
+	asset, tracked := a.cfg.Classify(ev.Path)
+	if _, inView := a.view.Entries[ev.Path]; !tracked && !inView {
+		return
+	} else if !tracked {
+		asset = a.view.Entries[ev.Path].Asset
+	}
+	ms := float64(time.Since(ev.First).Microseconds()) / 1000
+	a.write(logger.Record{Type: logger.TypeEvent, Event: "change_observed", Path: ev.Path, Asset: string(asset),
+		Source: scanner.SourceRealtime, LatencyMS: &ms, Message: "kernel reported " + strings.ToLower(ev.Op) + "; verifying"})
+}
+
 func (a *Agent) onEvent(ev watcher.Event) {
+	if ev.Early {
+		a.observe(ev)
+		return
+	}
 	if ev.Overflow {
 		a.write(logger.Record{Type: logger.TypeAgent, Severity: decision.Medium, Event: "queue_overflow",
 			Message: "kernel event queue overflowed; running a full scan"})

@@ -29,6 +29,7 @@ const (
 	TypeBaseline    = "baseline"    // baseline created or renewed (FR-03)
 	TypeMaintenance = "maintenance" // maintenance mode on/off (FR-12)
 	TypeAgent       = "agent"       // other operational messages
+	TypeEvent       = "event"       // a write was observed; the verified detection follows (NFR-01)
 )
 
 // GenesisHash is the prev_hash of the first line in a log.

@@ -34,7 +34,7 @@ Status: ✅ implemented and tested · 🟡 partly implemented · ⏳ planned
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| NFR-01/02 | Event-to-record ≤ 200 ms, with hash ≤ 1 s (p95) | 🟡 | lab: ≤ 0.53 s p95 for files < 100 MB (NFR-02 met); no early pre-hash record yet (NFR-01) |
+| NFR-01/02 | Event-to-record ≤ 200 ms, with hash ≤ 1 s (p95) | ✅ | lab week 8: first-stage `change_observed` record p95 1 ms; verified detection p95 ≤ 0.56 s for files < 100 MB |
 | NFR-03 | SHA-256 ≥ 300 MB/s | ✅ | lab baseline 1.8 GiB in 1.89 s (≈ 970 MB/s) |
 | NFR-10 | Restart after crash, cover downtime with full scan | ✅ | `restart: unless-stopped`, startup scan, `monitoring_gap` |
 | NFR-12 | Single command lab | ✅ | `docker compose up` |
@@ -51,8 +51,8 @@ Status: ✅ implemented and tested · 🟡 partly implemented · ⏳ planned
 | SR-02 | Key and baseline on a volume the app cannot reach | ✅ | `agent-state` volume |
 | SR-03 | Separate container, read-only mount | ✅ | `docker-compose.yml` |
 | SR-04 | Minimal capabilities, no privileged mode | ✅ | `cap_drop: ALL`, `SYS_ADMIN`, `DAC_READ_SEARCH` |
-| SR-05 | Heartbeat every 60 s, gap detection | 🟡 | heartbeat + gap on restart; external watchdog planned |
-| SR-06 | Hash-chained log | ✅ | `fimagent verify-log`; `chattr +a` is a deployment step |
+| SR-05 | Heartbeat every 60 s, gap detection | ✅ | `fimagent watchdog` in its own container: CRITICAL after 2 missed heartbeats (lab: 109 s); `monitoring_gap` on restart |
+| SR-06 | Hash-chained log | ✅ | `fimagent verify-log`, chain continues across rotated files; `chattr +a` conflicts with rotation, remote syslog planned |
 | SR-07 | Agent's own config is monitored | ✅ | config asset, CRITICAL |
 | SR-08 | Secrets from env / Docker secret | ✅ | `FIM_HMAC_KEY`, `FIM_HMAC_KEY_FILE` |
 | SR-09 | No file content in logs | ✅ | metadata and hashes only |
@@ -70,9 +70,9 @@ Status: ✅ implemented and tested · 🟡 partly implemented · ⏳ planned
 | T-07 | `chmod 777` | ✅ MEDIUM (Linux) |
 | T-08 | Content changed, mtime restored | ✅ detected by hash |
 | T-09 | mmap write | 🟡 caught by periodic scan and not credited to an earlier whitelisted write; lab test pending |
-| T-10 | Agent stopped, file changed, agent restarted | ✅ `monitoring_gap` + startup scan |
-| T-11 | Baseline file modified | ✅ CRITICAL, agent refuses forged baseline |
+| T-10 | Agent stopped, file changed, agent restarted | ✅ lab: watchdog CRITICAL, `monitoring_gap`, change found by start-up scan |
+| T-11 | Baseline file modified | ✅ lab: unreachable from the attacker; insider edit CRITICAL within 2 s |
 | T-12 | Model update in maintenance mode | ✅ no alerts, baseline renewed |
 | T-13 | 1,000 concurrent writes | ⏳ overflow → full scan is implemented; `attacks.sh storm` ready, load test pending |
 | T-14 | 24 h normal workload, FP ≤ 1 % | ⏳ |
-| T-15 | Alert log line deleted/modified | ✅ chain break detected |
+| T-15 | Alert log line deleted/modified | ✅ lab: unreachable from the attacker; edited line breaks the chain |

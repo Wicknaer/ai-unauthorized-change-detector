@@ -3,6 +3,7 @@
 #   data-init  one-shot: downloads models/datasets, builds the ChromaDB collection, then exits
 #   ai-app     ChromaDB server (the legitimate writer of /data/chroma)
 #   agent      fimagent: watches /data read-only, keeps its state in agent-state
+#   watchdog   external heartbeat check of the agent (SR-05)
 #   attacker   a compromised process with write access to /data
 name: fim-lab
 
@@ -39,6 +40,7 @@ services:
     build:
       context: ..
       dockerfile: docker/agent.Dockerfile
+    image: fim-lab-agent
     volumes:
       - ai-data:/data:ro                                   # SR-03: read-only view of monitored assets
       - agent-state:/var/lib/fimagent                      # SR-02: baseline and key, agent only
@@ -61,6 +63,26 @@ services:
       interval: 60s
       timeout: 10s
 
+  watchdog:
+    # SR-05: external heartbeat check. It runs apart from the agent, so stopping or killing the
+    # agent (T-10) is reported. It can only read the agent's state.
+    build:
+      context: ..
+      dockerfile: docker/agent.Dockerfile
+    image: fim-lab-agent                                   # same image as the agent
+    entrypoint: ["fimagent", "watchdog"]
+    command: ["-state", "/var/lib/fimagent", "-interval", "60s", "-every", "15s", "-log", "/var/log/fimwatch/watchdog.jsonl"]
+    volumes:
+      - agent-state:/var/lib/fimagent:ro
+      - watchdog-log:/var/log/fimwatch
+    environment:
+      FIM_WEBHOOK_URL: ${FIM_WEBHOOK_URL:-}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [lab]
+    depends_on: [agent]
+    restart: unless-stopped
+
   attacker:
     build:
       context: ..
@@ -81,3 +103,4 @@ networks:
 volumes:
   ai-data:
   agent-state:
+  watchdog-log:

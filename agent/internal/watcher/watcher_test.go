@@ -38,24 +38,33 @@ func TestDebounceNewDirAndRepeatedWrites(t *testing.T) {
 	defer cancel()
 	go w.Run(ctx)
 
-	// A burst of writes on one file becomes a single event (FR-09).
+	// A burst of writes on one file becomes one early event right away (NFR-01) and a single
+	// final event after the debounce (FR-09).
+	start := time.Now()
 	for i := 0; i < 20; i++ {
 		os.WriteFile(file, []byte{byte(i)}, 0o644)
 	}
-	if _, ok := collect(t, w, func(e Event) bool { return e.Path == file }, 2*time.Second); !ok {
-		t.Fatal("no event for first burst")
+	early, ok := collect(t, w, func(e Event) bool { return e.Path == file }, 2*time.Second)
+	if !ok || !early.Early {
+		t.Fatalf("first event of the burst should be early: %+v", early)
+	}
+	if d := time.Since(start); d >= 50*time.Millisecond {
+		t.Errorf("early event took %s, it must not wait for the debounce", d)
+	}
+	if _, ok := collect(t, w, func(e Event) bool { return e.Path == file && !e.Early }, 2*time.Second); !ok {
+		t.Fatal("no final event for first burst")
 	}
 	select {
 	case ev := <-w.Events():
 		if ev.Path == file {
-			t.Errorf("burst produced more than one event: %+v", ev)
+			t.Errorf("burst produced more than one final event: %+v", ev)
 		}
 	case <-time.After(200 * time.Millisecond):
 	}
 
 	// A later write on the same file must produce a new event.
 	os.WriteFile(file, []byte("again"), 0o644)
-	if _, ok := collect(t, w, func(e Event) bool { return e.Path == file }, 2*time.Second); !ok {
+	if _, ok := collect(t, w, func(e Event) bool { return e.Path == file && !e.Early }, 2*time.Second); !ok {
 		t.Fatal("no event for second write")
 	}
 
@@ -67,7 +76,7 @@ func TestDebounceNewDirAndRepeatedWrites(t *testing.T) {
 	}
 	inner := filepath.Join(sub, "poison.jsonl")
 	os.WriteFile(inner, []byte("{}"), 0o644)
-	if _, ok := collect(t, w, func(e Event) bool { return e.Path == inner }, 2*time.Second); !ok {
+	if _, ok := collect(t, w, func(e Event) bool { return e.Path == inner && !e.Early }, 2*time.Second); !ok {
 		t.Fatal("no event for file in new directory")
 	}
 }
