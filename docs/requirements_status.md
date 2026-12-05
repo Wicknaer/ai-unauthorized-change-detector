@@ -41,6 +41,9 @@ Status: ✅ implemented and tested · 🟡 partly implemented · ⏳ planned
 | NFR-13 | Modular code and unit tests | ✅ | 9 packages, tests in CI |
 | NFR-14 | JSON Lines with a documented schema | ✅ | `docs/log_schema.md` |
 | NFR-11 | Log rotation | ✅ | `log_max_mb` / `log_keep` (default 5 × 100 MB), chain continues across files |
+| NFR-05 | No event loss at 1,000 events/s | ✅ | lab T-13: 1,000/1,000 files |
+| NFR-06 | Real-time detection ≥ 95 %, 100 % after the periodic scan | ✅ | lab: 299/300 in real time (the miss was a no-op write), mmap 3/3 by the scan |
+| NFR-07 | False alarms ≤ 1 % | 🟡 | lab: 0 in 225 legitimate writes; 24 h run pending |
 | NFR-08 | Idle CPU ≤ 2 %, memory ≤ 150 MB | ✅ | lab: 0.03 % CPU, 34 MB RSS |
 
 ## Security
@@ -69,10 +72,10 @@ Status: ✅ implemented and tested · 🟡 partly implemented · ⏳ planned
 | T-06 | Monitored file deleted | ✅ |
 | T-07 | `chmod 777` | ✅ MEDIUM (Linux) |
 | T-08 | Content changed, mtime restored | ✅ detected by hash |
-| T-09 | mmap write | 🟡 caught by periodic scan and not credited to an earlier whitelisted write; lab test pending |
+| T-09 | mmap write | ✅ lab: no kernel event; 3/3 found by the periodic scan after 192 s |
 | T-10 | Agent stopped, file changed, agent restarted | ✅ lab: watchdog CRITICAL, `monitoring_gap`, change found by start-up scan |
 | T-11 | Baseline file modified | ✅ lab: unreachable from the attacker; insider edit CRITICAL within 2 s |
 | T-12 | Model update in maintenance mode | ✅ no alerts, baseline renewed |
-| T-13 | 1,000 concurrent writes | ⏳ overflow → full scan is implemented; `attacks.sh storm` ready, load test pending |
-| T-14 | 24 h normal workload, FP ≤ 1 % | ⏳ |
+| T-13 | 1,000 concurrent writes | ✅ lab: 1,000/1,000 detected, last after 1.05 s, no overflow |
+| T-14 | 24 h normal workload, FP ≤ 1 % | 🟡 lab: 20 min (195 legitimate writes, 396 queries), 0 false alarms; 24 h run pending |
 | T-15 | Alert log line deleted/modified | ✅ lab: unreachable from the attacker; edited line breaks the chain |

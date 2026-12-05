@@ -31,8 +31,12 @@ target_or() { if [ -n "$TARGET" ]; then echo "$TARGET"; else first "$1" "$2"; fi
 # T-01: overwrite one byte in a model weight file in place, at a random offset.
 t01() {
   local f; f="$(target_or models '*.safetensors')"; [ -n "$f" ] || die "no model file"
-  local size off; size=$(stat -c %s "$f"); off=$(( $(rand) % size ))
-  printf "\\x$(printf %02x $(( $(rand) % 256 )))" | dd of="$f" bs=1 seek="$off" conv=notrunc status=none
+  local size off old new; size=$(stat -c %s "$f"); off=$(( $(rand) % size ))
+  # Always write a different value: rewriting the byte that is already there changes nothing,
+  # which the agent correctly ignores (found in the week 9 run).
+  old=$(od -An -tu1 -j "$off" -N1 "$f" | tr -d ' ')
+  new=$(( (old + 1 + $(rand) % 255) % 256 ))
+  printf "\\x$(printf %02x "$new")" | dd of="$f" bs=1 seek="$off" conv=notrunc status=none
   stamp t01 "$f" "one byte overwritten at offset $off in $f"
 }
 

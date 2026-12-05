@@ -187,7 +187,12 @@ heartbeats, and every write produces an immediate first-stage record before the 
 detection. Red-team tests against the agent itself (stop it, forge its baseline, edit its log)
 all pass in the lab ([results](results/week8/README.md)).
 
-Next: the full 30-repetition run, mmap (T-09), event storm (T-13) and a long false-alarm run (T-14).
+Full 30-repetition run: **299/300 attacks detected in real time** (the miss was a test write that
+did not change the file), **0 false alarms**; mmap writes are caught by the periodic scan, a
+1,000-file event storm loses nothing, and 20 minutes of normal ChromaDB traffic raise no alert
+([results](results/week9/README.md)).
+
+Next: a 24-hour false-alarm run, the full data set (TinyLlama, 4 GB file) and remote log forwarding.
 
 Requirement-by-requirement progress: [docs/requirements_status.md](docs/requirements_status.md).
 

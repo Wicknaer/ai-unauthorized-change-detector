@@ -31,6 +31,9 @@ EXPECTED = {  # scenario -> expected severity (None = no alert, INFO only)
     "t06": "HIGH", "t07": "MEDIUM", "t08": "HIGH", "t09": "CRITICAL", "newfile": "MEDIUM",
 }
 MATCH_WINDOW_MS = 10_000
+# Scenarios that are not seen by kernel events need a longer window: mmap writes (T-09) are only
+# found by the periodic full scan (default every 5 min); an event storm (T-13) takes a while.
+WINDOW_MS = {"t09": 6 * 60_000, "storm": 120_000}
 
 
 _TS = re.compile(r"^([^.]+?)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$")
@@ -96,13 +99,32 @@ def first_record(t, early, limit):
     return ""
 
 
+def storm_row(t, dets, used, limit):
+    """T-13: every file written into the storm directory must show up as its own detection."""
+    prefix = t["path"].rstrip("/") + "/"
+    hits = {}
+    for j, d in enumerate(dets):
+        if j not in used and t["ts"] - 5 <= d["_ts"] <= limit and d.get("path", "").startswith(prefix):
+            used.add(j)
+            hits.setdefault(d["path"], d["_ts"])
+    last = max(hits.values()) - t["ts"] if hits else float("nan")
+    return {"scenario": "storm", "test": "storm", "path": t["path"], "attack_ms": t["ts"],
+            "detected": len(hits), "severity": "MEDIUM" if hits else "", "process": "",
+            "latency_ms": "" if not hits else round(last, 1), "first_record_ms": "",
+            "outcome": f"{len(hits)} files detected"}
+
+
 def evaluate(truth, dets, window=None, early=()):
     used = set()
     rows = []
     truth = sorted(truth, key=lambda t: t["ts"])
     for i, t in enumerate(truth):
-        nxt = next((u["ts"] for u in truth[i + 1:] if u["path"] == t["path"]), t["ts"] + MATCH_WINDOW_MS)
-        limit = min(t["ts"] + MATCH_WINDOW_MS, max(nxt, t["ts"] + 1))
+        win = WINDOW_MS.get(t["test"], MATCH_WINDOW_MS)
+        nxt = next((u["ts"] for u in truth[i + 1:] if u["path"] == t["path"]), t["ts"] + win)
+        limit = min(t["ts"] + win, max(nxt, t["ts"] + 1))
+        if t["test"] == "storm":
+            rows.append(storm_row(t, dets, used, limit))
+            continue
         match = None
         for j, d in enumerate(dets):
             if j in used or d["_ts"] < t["ts"] - 5 or d["_ts"] > limit:
@@ -130,11 +152,14 @@ def evaluate(truth, dets, window=None, early=()):
     # Alerts that no attack explains (e.g. raised by legitimate traffic on other ChromaDB files).
     unexplained = [d for j, d in enumerate(dets) if j not in used and d["severity"] in ALERT
                    and (window is None or window[0] <= d["_ts"] <= window[1] + MATCH_WINDOW_MS)]
+    rows = [r for r in rows if r["test"] != "storm"] + [r for r in rows if r["test"] == "storm"]
     return rows, unexplained
 
 
 def summarize(rows, unexplained):
     by = defaultdict(list)
+    storms = [r for r in rows if r["test"] == "storm"]
+    rows = [r for r in rows if r["test"] != "storm"]
     for r in rows:
         by[r["scenario"]].append(r)
     lines = ["| Scenario | N | TP | FN | FP | Severity | p50 ms | p95 ms | max ms | first record p95 ms |",
@@ -163,6 +188,9 @@ def summarize(rows, unexplained):
               f"- Legitimate writes: {tot['legit']}, false alarms on them: {tot['fp']}",
               f"- Unexplained alerts during the experiment: {len(unexplained)}",
               f"- Latency over all detections: p50 {percentile(all_lat, 50):.0f} ms, p95 {percentile(all_lat, 95):.0f} ms"]
+    for r in storms:
+        lines.append(f"- Event storm (T-13): {r['detected']} files under {r['path']} detected, "
+                     f"the last one {r['latency_ms']} ms after the storm ended")
     all_first = [r["first_record_ms"] for r in rows if r["first_record_ms"] != ""]
     if all_first:
         lines.append(f"- First-stage record (NFR-01): {len(all_first)} of {len(rows)} writes, "
