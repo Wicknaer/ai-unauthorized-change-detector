@@ -31,3 +31,4 @@ __pycache__/
 .DS_Store
 Thumbs.db
 results/demo_alerts.csv
+results/final/t14/alerts.jsonl

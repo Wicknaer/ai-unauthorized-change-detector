@@ -3,7 +3,8 @@
     python simulations/t14_report.py OUT_DIR [STATE]
 
 OUT_DIR holds window.txt (start in unix ms, planned hours), truth.txt (one "@@ t04 <ms> <path>"
-line per legitimate write) and alerts.jsonl (the agent's log). Prints a Markdown summary.
+line per legitimate write) and alerts.jsonl (a copy of the agent log, replaced by
+alerts_window.jsonl: the non-INFO and summary records of the window). Prints a Markdown summary.
 """
 import json
 import sys
@@ -32,7 +33,9 @@ def main():
 
     info = alarms = scans = heartbeats = 0
     alarm_lines = []
-    for line in out.joinpath("alerts.jsonl").read_text(encoding="utf8", errors="replace").splitlines():
+    kept = []  # records worth keeping in the repository: everything except INFO noise
+    full = out.joinpath("alerts.jsonl")
+    for line in full.read_text(encoding="utf8", errors="replace").splitlines():
         if not line.startswith("{"):
             continue
         r = json.loads(line)
@@ -40,6 +43,8 @@ def main():
         if not start <= t <= end:
             continue
         typ, sev = r["type"], r.get("severity", "INFO")
+        if sev != "INFO" or typ in ("summary", "baseline", "maintenance"):
+            kept.append(line)
         if typ == "summary" and r.get("event") == "scan_complete":
             scans += 1
         elif typ == "heartbeat":
@@ -49,6 +54,10 @@ def main():
         elif typ in ("detection", "integrity") and sev != "INFO":
             alarms += 1
             alarm_lines.append(f"| {r['ts'][:19]} | {sev} | {typ} {r.get('event', '')} | {r.get('path', '')} |")
+
+    # The full agent log is tens of MB; keep only the window's non-INFO and summary records.
+    out.joinpath("alerts_window.jsonl").write_text("".join(k + "\n" for k in kept), encoding="utf8")
+    full.unlink()
 
     dur_h = (end - start) / 3_600_000
     rate = 100 * alarms / len(writes) if writes else 0
