@@ -4,6 +4,7 @@
 #   ai-app     ChromaDB server (the legitimate writer of /data/chroma)
 #   agent      fimagent: watches /data read-only, keeps its state in agent-state
 #   watchdog   external heartbeat check of the agent (SR-05)
+#   log-collector  remote syslog receiver keeping a copy of every record (FR-15, SR-06)
 #   attacker   a compromised process with write access to /data
 name: fim-lab
 
@@ -49,6 +50,8 @@ services:
       FIM_CONFIG: /etc/fimagent/config.yaml
       FIM_WEBHOOK_URL: ${FIM_WEBHOOK_URL:-}                # FR-16: Slack/Discord webhook, secret (SR-08)
       FIM_WEBHOOK_MIN: ${FIM_WEBHOOK_MIN:-CRITICAL}
+      FIM_SYSLOG_ADDR: tcp://log-collector:5140            # FR-15, SR-06: copy of every record
+    cpu_shares: 128                                        # NFR-09: under CPU contention the AI app (1024) goes first
     cap_drop: [ALL]
     cap_add: [SYS_ADMIN, DAC_READ_SEARCH]                  # SR-04: fanotify, read any monitored file; no privileged mode
     pid: host                                              # map PIDs of writers in other containers (FR-10)
@@ -77,10 +80,26 @@ services:
       - watchdog-log:/var/log/fimwatch
     environment:
       FIM_WEBHOOK_URL: ${FIM_WEBHOOK_URL:-}
+      FIM_SYSLOG_ADDR: tcp://log-collector:5140
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [lab]
     depends_on: [agent]
+    restart: unless-stopped
+
+  log-collector:
+    # FR-15 / SR-06: stands in for a remote syslog server. It keeps a copy of every record in
+    # its own volume, which neither the attacker nor the agent can reach, so deleting or
+    # editing the local alert log does not remove the evidence.
+    image: fim-lab-agent
+    entrypoint: ["fimagent", "collect"]
+    command: ["-listen", ":5140", "-out", "/var/log/fimremote/remote.jsonl"]
+    volumes:
+      - remote-log:/var/log/fimremote
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [lab]
+    depends_on: [agent]                                    # uses the image the agent service builds
     restart: unless-stopped
 
   attacker:
@@ -104,3 +123,4 @@ volumes:
   ai-data:
   agent-state:
   watchdog-log:
+  remote-log:

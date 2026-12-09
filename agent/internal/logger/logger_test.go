@@ -89,7 +89,7 @@ func TestRotationKeepsChainAcrossFiles(t *testing.T) {
 	l, _ := New(path, nil)
 	l.SetRotation(2000, 3) // tiny files: active + 2 rotated
 	var notified int
-	l.SetNotifier(func(Record) { notified++ })
+	l.AddNotifier(func(Record) { notified++ })
 	for i := 0; i < 40; i++ {
 		if err := l.Write(Record{Type: TypeDetection, Message: strings.Repeat("r", 100)}); err != nil {
 			t.Fatal(err)

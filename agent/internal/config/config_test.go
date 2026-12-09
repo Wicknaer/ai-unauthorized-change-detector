@@ -139,3 +139,32 @@ func TestExampleConfigsAreValidYAML(t *testing.T) {
 		}
 	}
 }
+
+func TestScanNice(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "m"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(extra string) string {
+		p := filepath.Join(dir, "c.yaml")
+		body := "agent:\n  state_dir: " + filepath.ToSlash(filepath.Join(dir, "state")) + "\n" + extra +
+			"watch:\n  - name: m\n    path: " + filepath.ToSlash(filepath.Join(dir, "m")) + "\n    asset: model\n"
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	c, err := Load(write(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ScanNice() != DefaultScanNice {
+		t.Fatalf("default scan_nice %d", c.ScanNice())
+	}
+	if c, err = Load(write("  scan_nice: 0\n")); err != nil || c.ScanNice() != 0 {
+		t.Fatalf("scan_nice 0: %v", err)
+	}
+	if _, err = Load(write("  scan_nice: 25\n")); err == nil {
+		t.Fatal("scan_nice 25 accepted")
+	}
+}

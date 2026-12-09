@@ -9,8 +9,10 @@
 | Hardware | 4 cores, 8 GB RAM, 60 GB free disk (the 4 GB synthetic file and the models need room) |
 | Development | Go 1.22+, Python 3.10+ |
 
-> Docker Desktop on Windows/macOS does not deliver file events from bind mounts reliably.
-> Run the lab inside a Linux VM (or inside the WSL2 Linux file system), not on a Windows path.
+> The lab keeps all monitored data in Docker **named volumes**, which live inside Docker's own
+> Linux VM, so it also runs on Docker Desktop for Windows/macOS (the final tests ran on Windows 11
+> with Docker Desktop and the WSL2 back end). What does not work is monitoring a Windows folder
+> bind-mounted into a container: Docker Desktop does not deliver its file events.
 
 ## 1. Lab (Docker)
 
@@ -48,6 +50,35 @@ Run an attack from the compromised container and watch the alert appear:
 docker compose -f docker/docker-compose.yml exec attacker bash /simulations/attacks.sh t01
 docker compose -f docker/docker-compose.yml logs --tail 5 agent
 docker compose -f docker/docker-compose.yml exec agent fimagent report -since 10m
+```
+
+### Live demo
+
+`simulations/live_demo.sh` walks through the main scenarios step by step (press Enter before
+each step; `-y` runs them all, `-y 3 5` only steps 3 and 5). Run it from Git Bash on Windows.
+
+```bash
+bash simulations/live_demo.sh
+```
+
+### Remote copy of the log (FR-15, SR-06)
+
+The agent and the watchdog forward every record over syslog (RFC 5424, TCP) to the
+`log-collector` service, which stores them in its own volume. Set `FIM_SYSLOG_ADDR`
+(`tcp://host:port` or `udp://host:port`) to send them to a real syslog server instead, and
+`FIM_SYSLOG_MIN` to forward only alerts (for example `HIGH`).
+
+```bash
+docker compose -f docker/docker-compose.yml exec log-collector tail -n 3 /var/log/fimremote/remote.jsonl
+```
+
+### Long-running and scale tests
+
+```bash
+bash simulations/run_t14.sh start 24     # T-14: 24 h of legitimate ChromaDB traffic (runs detached)
+bash simulations/run_t14.sh report       # results so far; "stop" ends it and writes the report
+bash simulations/run_scale.sh            # NFR-04: 10,000 extra files
+bash simulations/run_priority.sh         # NFR-09: workload slowdown during a full scan
 ```
 
 ### Known issues

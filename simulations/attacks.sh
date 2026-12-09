@@ -18,7 +18,7 @@ DATA_DIR="${2:-${DATA_DIR:-/data}}"
 TARGET="${3:-}"
 
 die() { echo "error: $*" >&2; exit 1; }
-first() { find "$DATA_DIR/$1" -type f -name "$2" 2>/dev/null | sort | head -n1; }
+first() { find "$DATA_DIR/$1" -type f -name "$2" 2>/dev/null | sort | sed -n 1p; }  # sed reads everything: no SIGPIPE with pipefail
 now_ms() { date +%s%3N; }
 stamp() { # stamp <test> <path> <description>
   local ts; ts="$(now_ms)"

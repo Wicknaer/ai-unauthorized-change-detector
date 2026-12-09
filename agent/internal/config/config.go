@@ -39,6 +39,7 @@ const (
 	DefaultChunkMB           = 4                      // FR-04
 	DefaultLogMaxMB          = 100                    // NFR-11: 5 x 100 MB
 	DefaultLogKeep           = 5
+	DefaultScanNice          = 10 // NFR-09: periodic scan runs at nice 10 and the lowest best-effort I/O priority
 )
 
 // Duration is a time.Duration written in YAML as "5m", "500ms", etc.
@@ -69,6 +70,7 @@ type AgentConfig struct {
 	LogMaxMB          int      `yaml:"log_max_mb"`    // rotate the alert log at this size (NFR-11)
 	LogKeep           int      `yaml:"log_keep"`      // files kept, including the active one
 	EarlyRecords      *bool    `yaml:"early_records"` // log "change observed" before hashing (NFR-01), default true
+	ScanNice          *int     `yaml:"scan_nice"`     // CPU/I-O priority of the full scan (NFR-09), 0 = normal, default 10
 }
 
 // WatchEntry describes a monitored directory. An empty Patterns list matches every file.
@@ -238,6 +240,9 @@ func (c *Config) validate() error {
 	if a.LogMaxMB < 1 {
 		add("agent.log_max_mb must be at least 1")
 	}
+	if a.ScanNice != nil && (*a.ScanNice < 0 || *a.ScanNice > 19) {
+		add("agent.scan_nice must be between 0 and 19")
+	}
 	if a.LogKeep < 2 || a.LogKeep > 100 {
 		add("agent.log_keep must be between 2 and 100")
 	}
@@ -253,6 +258,14 @@ func (c *Config) validate() error {
 // Early reports whether the agent logs a record as soon as a write is observed, before the
 // debounce and the hash (two-stage alerting, NFR-01).
 func (c *Config) Early() bool { return c.Agent.EarlyRecords == nil || *c.Agent.EarlyRecords }
+
+// ScanNice is the nice value the full scan runs with (NFR-09); 0 means normal priority.
+func (c *Config) ScanNice() int {
+	if c.Agent.ScanNice == nil {
+		return DefaultScanNice
+	}
+	return *c.Agent.ScanNice
+}
 
 // Path is the absolute path of the config file.
 func (c *Config) Path() string { return c.path }

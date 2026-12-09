@@ -1,0 +1,5 @@
+scan priority test 2026-12-09T14:26:47Z, workload and scan on CPU core 0
+agent container CPU weight: 1024 (0 = default 1024)
+workload alone               steps  3350  p50    6.0 ms  p95    6.1 ms  max    6.8 ms
+with scan, scan_nice 0       steps  2373  p50    8.5 ms  p95    9.8 ms  max   13.9 ms
+with scan, scan_nice 10      steps  2370  p50    8.4 ms  p95    9.5 ms  max   16.7 ms

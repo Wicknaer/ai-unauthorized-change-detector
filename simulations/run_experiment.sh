@@ -50,5 +50,6 @@ end_ms=$(date +%s%3N)
 sleep 3
 $DC cp agent:/var/lib/fimagent/alerts.jsonl "$OUT/alerts.jsonl" >/dev/null
 echo "$start_ms $end_ms" > "$OUT/window.txt"
-PY="$(command -v python3 || command -v python)"
+# A working Python: on Windows "python3" can be the Microsoft Store stub, so try each one.
+PY=""; for c in python3 python py; do command -v "$c" >/dev/null && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done
 "$PY" simulations/measure.py "$TRUTH" "$OUT/alerts.jsonl" --window "$start_ms" "$end_ms" --out "$OUT"

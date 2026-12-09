@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -48,6 +49,7 @@ type Agent struct {
 	reported    map[string]string  // path -> fingerprint of the last reported deviation
 	configSig   string             // size|mtime of the config file at the last poll
 	alerts      int
+	prioWarned  bool // the scan priority could not be lowered; reported once
 }
 
 // New loads the key and the signed baseline. A bad signature is logged as CRITICAL (SR-01).
@@ -279,7 +281,7 @@ func (a *Agent) onEvent(ev watcher.Event) {
 // ScanOnce rehashes everything, logs each deviation and writes a summary record (FR-08, FR-17).
 func (a *Agent) ScanOnce(reason string) (scanner.Stats, error) {
 	a.verifyBaselineOnDisk()
-	changes, st, err := a.sc.Full(a.view)
+	changes, st, err := a.fullScan()
 	if err != nil {
 		a.write(logger.Record{Type: logger.TypeAgent, Severity: decision.High, Message: "full scan failed: " + err.Error()})
 		return st, err
@@ -299,6 +301,34 @@ func (a *Agent) ScanOnce(reason string) (scanner.Stats, error) {
 		"duration_ms": st.Duration.Milliseconds(),
 	}})
 	return st, nil
+}
+
+// fullScan runs the scanner on a dedicated OS thread with lowered CPU and I/O priority
+// (NFR-09), so a periodic rehash of large model files does not slow down the AI workload.
+// The thread is never unlocked: it exits with the goroutine and the lowered priority goes
+// with it. The caller waits, so the scan still never overlaps event handling.
+func (a *Agent) fullScan() ([]scanner.Change, scanner.Stats, error) {
+	nice := a.cfg.ScanNice()
+	if nice <= 0 {
+		return a.sc.Full(a.view)
+	}
+	type result struct {
+		changes []scanner.Change
+		st      scanner.Stats
+		err     error
+	}
+	done := make(chan result, 1)
+	go func() {
+		runtime.LockOSThread()
+		if err := lowerThreadPriority(nice); err != nil && !a.prioWarned {
+			a.prioWarned = true
+			fmt.Fprintln(os.Stderr, "fimagent: cannot lower scan priority:", err)
+		}
+		ch, st, err := a.sc.Full(a.view)
+		done <- result{ch, st, err}
+	}()
+	r := <-done
+	return r.changes, r.st, r.err
 }
 
 // verifyBaselineOnDisk detects tampering with the baseline file (T-11) and reloads it after
@@ -437,6 +467,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.write(logger.Record{Type: logger.TypeSummary, Event: "agent_start", Message: "monitoring started", Fields: map[string]any{
 		"pid": os.Getpid(), "roots": a.cfg.Roots(), "baseline_files": len(a.base.Entries), "baseline_by": a.base.CreatedBy,
 		"maintenance": a.maint.Enabled, "accepted_changes": len(a.acc.Entries), "attribution": attrMode,
+		"scan_nice": a.cfg.ScanNice(),
 	}})
 	a.heartbeat(start)
 	a.ScanOnce("startup") // catches changes made while the agent was stopped (NFR-10)

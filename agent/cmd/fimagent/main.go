@@ -9,6 +9,7 @@
 //	fimagent verify-log   check the hash chain of the alert log (SR-06)
 //	fimagent status       show baseline, maintenance and heartbeat information
 //	fimagent watchdog     external heartbeat check, run apart from the agent (SR-05)
+//	fimagent collect      small remote syslog receiver that keeps a copy of the log (SR-06)
 package main
 
 import (
@@ -20,6 +21,7 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -54,10 +56,22 @@ Commands:
   verify-log    verify the hash chain of the alert log
   status        show baseline, maintenance and heartbeat state
   watchdog      external heartbeat check; run it apart from the agent (-state, -interval)
+  collect       remote syslog receiver that stores a copy of every record (-listen, -out)
   version       print the version
 
 Every command accepts -config (default $FIM_CONFIG or ./config.yaml).
+Records are also forwarded to syslog when FIM_SYSLOG_ADDR is set (tcp://host:port).
 `
+
+// closers run before the process exits, e.g. to flush the syslog queue.
+var closers []func()
+
+func exit(code int) {
+	for i := len(closers) - 1; i >= 0; i-- {
+		closers[i]()
+	}
+	os.Exit(code)
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -86,6 +100,8 @@ func main() {
 		err = cmdStatus(args)
 	case "watchdog":
 		code, err = cmdWatchdog(args)
+	case "collect":
+		err = cmdCollect(args)
 	case "version", "-v", "--version":
 		fmt.Println("fimagent", version)
 	case "help", "-h", "--help":
@@ -96,9 +112,52 @@ func main() {
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "fimagent:", err)
-		os.Exit(1)
+		exit(1)
 	}
-	os.Exit(code)
+	exit(code)
+}
+
+// forwardSyslog copies every record of log to the remote receiver in FIM_SYSLOG_ADDR (FR-15, SR-06).
+func forwardSyslog(log *logger.Logger) error {
+	addr := os.Getenv(notify.EnvSyslogAddr)
+	if addr == "" {
+		return nil
+	}
+	min := decision.Info
+	if v := os.Getenv(notify.EnvSyslogMin); v != "" {
+		var ok bool
+		if min, ok = decision.ParseSeverity(v); !ok {
+			return fmt.Errorf("%s: unknown severity %q", notify.EnvSyslogMin, v)
+		}
+	}
+	sl, err := notify.NewSyslog(addr, min)
+	if err != nil {
+		return err
+	}
+	log.AddNotifier(sl.Notify)
+	closers = append(closers, func() {
+		sl.Close(5 * time.Second)
+		if _, failed, dropped := sl.Stats(); failed+dropped > 0 {
+			fmt.Fprintf(os.Stderr, "fimagent: syslog: %d record(s) not delivered to %s\n", failed+dropped, addr)
+		}
+	})
+	return nil
+}
+
+// cmdCollect is the lab's remote log server: it keeps a copy of every record outside the
+// agent's volume, so editing or deleting the local log does not remove the evidence (SR-06).
+func cmdCollect(args []string) error {
+	fs := flag.NewFlagSet("collect", flag.ExitOnError)
+	listen := fs.String("listen", ":5140", "address to listen on (tcp and udp)")
+	out := fs.String("out", "/var/log/fimremote/remote.jsonl", "file the JSON records are appended to")
+	fs.Parse(args)
+	if err := os.MkdirAll(filepath.Dir(*out), 0o750); err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	fmt.Printf("collect: listening on %s (tcp+udp), writing to %s\n", *listen, *out)
+	return notify.Collect(*listen, *out, ctx.Done())
 }
 
 // common holds what most commands need: the parsed config, the state dir and the logger.
@@ -127,6 +186,9 @@ func load(cfgPath string, console io.Writer) (*common, error) {
 		return nil, err
 	}
 	log.SetRotation(int64(cfg.Agent.LogMaxMB)<<20, cfg.Agent.LogKeep)
+	if err := forwardSyslog(log); err != nil {
+		return nil, err
+	}
 	return &common{cfg: cfg, st: state.Dir(cfg.Agent.StateDir), log: log}, nil
 }
 
@@ -312,7 +374,7 @@ func cmdWatch(args []string) error {
 			min = decision.Critical
 		}
 		wh := notify.NewWebhook(url, min)
-		c.log.SetNotifier(wh.Notify)
+		c.log.AddNotifier(wh.Notify)
 		defer wh.Close(10 * time.Second)
 		fmt.Printf("webhook enabled for %s and above\n", min)
 	}
@@ -490,9 +552,12 @@ func cmdWatchdog(args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := forwardSyslog(log); err != nil {
+		return 0, err
+	}
 	if url := os.Getenv(notify.EnvURL); url != "" {
 		wh := notify.NewWebhook(url, decision.Critical)
-		log.SetNotifier(wh.Notify)
+		log.AddNotifier(wh.Notify)
 		defer wh.Close(10 * time.Second)
 	}
 	w := watchdog.New(state.Dir(*dir), *interval, log)

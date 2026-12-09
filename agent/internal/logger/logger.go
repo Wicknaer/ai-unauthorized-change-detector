@@ -75,9 +75,9 @@ type Logger struct {
 	path     string
 	console  io.Writer
 	mu       sync.Mutex
-	maxBytes int64        // rotate when the active file would grow past this; 0 disables rotation
-	keep     int          // total number of files kept, including the active one (NFR-11)
-	notify   func(Record) // called after a record is written, e.g. the webhook (FR-16)
+	maxBytes int64          // rotate when the active file would grow past this; 0 disables rotation
+	keep     int            // total number of files kept, including the active one (NFR-11)
+	notify   []func(Record) // called after a record is written: webhook (FR-16), syslog (FR-15, SR-06)
 }
 
 // SetRotation enables size-based rotation: alerts.jsonl -> alerts.jsonl.1 -> ... The hash
@@ -88,10 +88,10 @@ func (l *Logger) SetRotation(maxBytes int64, keep int) {
 	l.mu.Unlock()
 }
 
-// SetNotifier registers a function that receives every record after it is written.
-func (l *Logger) SetNotifier(fn func(Record)) {
+// AddNotifier registers a function that receives every record after it is written.
+func (l *Logger) AddNotifier(fn func(Record)) {
 	l.mu.Lock()
-	l.notify = fn
+	l.notify = append(l.notify, fn)
 	l.mu.Unlock()
 }
 
@@ -155,8 +155,8 @@ func (l *Logger) Write(r Record) error {
 	if l.console != nil && r.Severity.Rank() >= decision.High.Rank() {
 		fmt.Fprintln(l.console, Human(r))
 	}
-	if l.notify != nil {
-		l.notify(r)
+	for _, fn := range l.notify {
+		fn(r)
 	}
 	return nil
 }

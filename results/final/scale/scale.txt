@@ -1,0 +1,21 @@
+scale test 2026-12-09T14:22:40Z: 10000 files x 512 KiB in /data/datasets/scale_1796826160
+agent before: VmHWM: 65408 kB VmRSS: 29160 kB 
+files written in 13 s
+files with a real-time detection: 10000 / 10000
+agent after the burst: VmHWM: 75220 kB VmRSS: 68976 kB 
+
+baseline renewal (hashes every monitored file):
+baseline renewed by scale-test: 11065 files
+took 5192 ms
+
+one-shot full scan:
+scan complete: 11065 files, 7.1 GiB, 0 change(s), 0 alert(s), 4.286s
+agent after the scan: VmHWM: 75220 kB VmRSS: 60124 kB 
+inotify watches of the agent: 107
+
+[2026-12-09T14:23:16.870Z] t02 poisoned row appended to /data/datasets/scale_1796826160/dir_42/part_05042.jsonl
+change in one of the 10000 files: HIGH, 502.393 ms after the write
+
+remove the test files with:
+  docker compose -f docker/docker-compose.yml exec attacker rm -r /data/datasets/scale_1796826160
+  docker compose -f docker/docker-compose.yml exec agent fimagent rebaseline -by you -reason "scale test removed"

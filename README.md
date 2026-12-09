@@ -108,7 +108,18 @@ docker compose -f docker/docker-compose.yml logs --tail 5 agent
 | `ai-app` | ChromaDB server, the legitimate writer |
 | `agent` | `fimagent`; `/data` mounted **read-only**, private `agent-state` volume, `cap_drop: ALL` + `SYS_ADMIN` |
 | `watchdog` | External heartbeat check of the agent (read-only access to its state) |
+| `log-collector` | Remote syslog receiver: keeps a copy of every record where neither the attacker nor the agent can change it |
 | `attacker` | Compromised process with write access to `/data` |
+
+### Live demo
+
+With the lab running, one script walks through the main scenarios (legitimate write, model and
+data poisoning, direct database write, hidden mtime, maintenance mode, attacks on the agent,
+reporting) and shows what the agent logged after each step:
+
+```bash
+bash simulations/live_demo.sh          # press Enter before each step; -y runs all of them
+```
 
 See [docs/installation.md](docs/installation.md) for details and
 [docs/isolation_check.sh](docs/isolation_check.sh) for the isolation checks.
@@ -125,7 +136,11 @@ fimagent report        list or export records (-since 24h -min HIGH -format tabl
 fimagent verify-log    verify the hash chain of the alert log
 fimagent status        show baseline, maintenance and heartbeat state
 fimagent watchdog      external heartbeat check, run apart from the agent
+fimagent collect       remote syslog receiver that keeps a copy of every record
 ```
+
+Every command forwards its records over syslog when `FIM_SYSLOG_ADDR` is set
+(`tcp://host:port`); Slack/Discord alerts use `FIM_WEBHOOK_URL`.
 
 Authorized model update (UC-03):
 
@@ -142,6 +157,7 @@ agent:
   state_dir: /var/lib/fimagent   # baseline, HMAC key, maintenance flag
   scan_interval: 5m
   debounce: 500ms
+  scan_nice: 10                  # full scans run at low CPU and I/O priority
 watch:
   - name: models
     path: /data/models
@@ -158,43 +174,38 @@ at start-up.
 
 | Path | Contents |
 |---|---|
-| `agent/` | Go source of the agent: `config`, `hasher`, `baseline`, `scanner`, `watcher`, `decision`, `logger`, `state`, `report`, `agent` packages and `cmd/fimagent` |
-| `simulations/` | Attack scripts for the test scenarios (T-01 … T-08) |
+| `agent/` | Go source of the agent: `config`, `hasher`, `baseline`, `scanner`, `watcher`, `attribution`, `decision`, `logger`, `state`, `report`, `notify`, `watchdog`, `agent` packages and `cmd/fimagent` |
+| `simulations/` | Attack scripts (T-01 … T-15), the live demo, experiment and long-run scripts, `measure.py` |
+| `results/` | Raw data and summaries of the lab runs, week by week (`final/` for the last week) |
 | `docker/` | Compose file and Dockerfiles for the lab |
 | `data/` | Scripts that download and prepare the test data |
 | `config/` | Agent configuration for the lab |
 | `examples/demo/` | Self-contained local demo |
 | `docs/` | Installation, log schema, baseline format, exclusions, requirements status |
 
-## Status
+## Results
 
-Implemented and covered by tests: configuration, chunked hashing, signed baseline, real-time
-watcher with debounce and new-directory handling, periodic scan, decision engine with
-severities and maintenance mode, hash-chained JSON Lines log, reporting/CSV export, heartbeat
-and monitoring-gap detection.
+All numbers come from the Docker lab (small data set: GPT-2, 100 MB and 1 GB synthetic files,
+IMDB, 2,000 SQuAD paragraphs in ChromaDB). Details and raw data are in `results/`.
 
-Process attribution with **fanotify** (PID, command, executable, user) identifies the writer of
-every change, so the ChromaDB server's own writes are INFO while a direct `sqlite3` write is
-HIGH ([design](docs/design/process_attribution.md)).
+| What was measured | Result | Target |
+|---|---|---|
+| Attacks detected in real time, 30 repetitions × 10 scenarios | **299 / 300** (the miss was a test write that did not change the file) | ≥ 95 % (NFR-06) |
+| Detection time incl. SHA-256, files < 100 MB | p95 **≤ 0.57 s** | ≤ 1 s (NFR-02) |
+| First "change observed" record | p95 **1 ms** | ≤ 200 ms (NFR-01) |
+| False alarms on legitimate ChromaDB writes | **0** (20 min, 195 writes; a 24 h run was started in the final week) | ≤ 1 % (NFR-07) |
+| mmap writes (no kernel event) | 3 / 3 found by the periodic scan after 192 s | ≤ 5 min (T-09) |
+| Event storm, 1,000 files at once | 1,000 / 1,000, nothing lost | NFR-05 |
+| 10,000 extra files (7.1 GiB in total) | all detected in real time; full scan 4.3 s; peak memory 75 MB | NFR-04 |
+| Agent stopped by the attacker | watchdog CRITICAL after 109–127 s; change found at restart | ≤ 2 heartbeats (SR-05) |
+| Forged baseline / edited log line | CRITICAL within 2 s / chain broken at that exact line | SR-01, SR-06 |
+| Workload slowdown during full scans | 2 % with the agent's low CPU weight (29 % without) | ≤ 5 % (NFR-09) |
+| Memory / CPU when idle | 34 MB, 0.03 % | ≤ 150 MB, ≤ 2 % (NFR-08) |
 
-First lab experiment (10 repetitions per scenario): **100/100 attacks detected in real time, 0 false
-alarms on legitimate ChromaDB writes**, p95 ≤ 0.53 s for files under 100 MB, 34 MB memory
-([results](results/week7/README.md)). Critical alerts can be sent to a Slack/Discord webhook
-(`FIM_WEBHOOK_URL`) and the log rotates at 5 × 100 MB.
+Not covered: quarantine/restore (FR-19, optional), the 4 GB file and the 50 GB total (the lab
+used the small data set), and the full 24 h of T-14 at the time of the final presentation.
 
-An external **watchdog** container raises a CRITICAL alert when the agent stops sending
-heartbeats, and every write produces an immediate first-stage record before the verified
-detection. Red-team tests against the agent itself (stop it, forge its baseline, edit its log)
-all pass in the lab ([results](results/week8/README.md)).
-
-Full 30-repetition run: **299/300 attacks detected in real time** (the miss was a test write that
-did not change the file), **0 false alarms**; mmap writes are caught by the periodic scan, a
-1,000-file event storm loses nothing, and 20 minutes of normal ChromaDB traffic raise no alert
-([results](results/week9/README.md)).
-
-Next: a 24-hour false-alarm run, the full data set (TinyLlama, 4 GB file) and remote log forwarding.
-
-Requirement-by-requirement progress: [docs/requirements_status.md](docs/requirements_status.md).
+Requirement-by-requirement status: [docs/requirements_status.md](docs/requirements_status.md).
 
 ## Team
 

@@ -14,7 +14,8 @@ OUT="${1:-results/long-$(date +%Y%m%d-%H%M%S)}"
 FILES="${2:-1000}"
 MINUTES="${3:-20}"
 DC="docker compose -f docker/docker-compose.yml"
-PY="$(command -v python3 || command -v python)"
+# A working Python: on Windows "python3" can be the Microsoft Store stub, so try each one.
+PY=""; for c in python3 python py; do command -v "$c" >/dev/null && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done
 mkdir -p "$OUT"
 TRUTH="$OUT/truth.txt"
 : > "$TRUTH"

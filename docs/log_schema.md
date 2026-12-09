@@ -61,6 +61,22 @@ same format, with `integrity` records: `watchdog_start`, `heartbeat_unknown` (ME
 | New file | MEDIUM | MEDIUM |
 | Any change by a whitelisted process or during maintenance | INFO | INFO |
 
+## Syslog forwarding (FR-15, SR-06)
+
+When `FIM_SYSLOG_ADDR` is set, every record at or above `FIM_SYSLOG_MIN` (default `INFO`, i.e. a
+full copy) is also sent as an RFC 5424 message. The message part is the JSON record itself,
+including `prev_hash` and `hash`:
+
+```text
+<130>1 2026-12-09T14:17:45.19Z agent-host fimagent 1 detection - {"ts":"...","type":"detection","severity":"CRITICAL",...}
+```
+
+Facility is `local0`; the syslog severity follows the record: CRITICAL → 2, HIGH → 3,
+MEDIUM → 4, INFO → 6. Sending happens in the background with a 1,024-record queue, so an
+unreachable receiver never delays detection; undelivered records are counted and reported on
+exit. `fimagent collect` is a minimal receiver (TCP and UDP) that appends the JSON part of each
+message to a file; the lab runs it as the `log-collector` service.
+
 ## Tamper evidence (SR-06)
 
 Because each line includes the previous line's hash, deleting, editing or reordering a line
