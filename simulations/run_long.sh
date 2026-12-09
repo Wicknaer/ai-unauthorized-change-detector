@@ -14,8 +14,18 @@ OUT="${1:-results/long-$(date +%Y%m%d-%H%M%S)}"
 FILES="${2:-1000}"
 MINUTES="${3:-20}"
 DC="docker compose -f docker/docker-compose.yml"
-# A working Python: on Windows "python3" can be the Microsoft Store stub, so try each one.
+# A working Python 3: on Windows "python3" can be the Microsoft Store stub and "py" can point
+# at a removed version, so try each candidate, then every interpreter the py launcher lists.
 PY=""; for c in python3 python py; do command -v "$c" >/dev/null && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done
+if [ -z "$PY" ] && command -v py >/dev/null; then
+  while read -r c; do [ -n "$c" ] && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }; done \
+    < <(py -0p 2>/dev/null | tr -d '\r' | sed -n 's/^.* \([A-Za-z]:.*.exe\)$/\1/p')
+fi
+if [ -z "$PY" ]; then  # interpreters installed from python.org
+  for c in "${LOCALAPPDATA:-/nonexistent}"/Programs/Python/Python3*/python.exe "/c/Program Files"/Python3*/python.exe; do
+    [ -f "$c" ] && "$c" -c "" >/dev/null 2>&1 && { PY="$c"; break; }
+  done
+fi
 mkdir -p "$OUT"
 TRUTH="$OUT/truth.txt"
 : > "$TRUTH"
